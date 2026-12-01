@@ -58,3 +58,77 @@ Los cuerpos de error dependen de dónde nace cada respuesta:
 - Los 400, 404 de la creación, 409 y 500 usan el recurso compartido `{code, message, details}`.
 - El 403 de `POST /api/payments` y los 404 de las demás rutas no llevan cuerpo.
 - Los 403 de `GET /api/payments` y `GET /api/payments/company/{companyId}` nacen de `@PreAuthorize`. Según `GlobalExceptionHandler` llevan el cuerpo con código `FORBIDDEN`. Las pruebas solo comprueban el código de estado.
+
+## Registrar un pago
+
+`POST /api/payments` registra el pago de una orden de la empresa compradora autenticada.
+
+```json
+{"orderId":30,"companyId":4,"amount":50.0,"paymentMethod":"CASH"}
+```
+
+| Campo | Regla |
+|---|---|
+| `orderId` | Obligatorio. La orden debe existir |
+| `companyId` | Obligatorio. Debe ser la empresa del usuario y la dueña de la orden |
+| `amount` | Debe ser mayor que cero e igual al total de la orden. La comparación es exacta, sin tolerancia |
+| `paymentMethod` | `BANK_TRANSFER`, `CREDIT_CARD`, `DEBIT_CARD` o `CASH` |
+
+### Orden de las comprobaciones
+
+1. Falta `orderId` o `companyId`: 400.
+2. El usuario no es dueño de la empresa del cuerpo (por ejemplo, un distribuidor): 403, sin cuerpo.
+3. La orden no existe o pertenece a otra empresa: 404 con código `FUELORDER_NOT_FOUND`. No se distingue un caso del otro.
+4. El importe falta, no es positivo o no coincide con el total de la orden: 400 con `VALIDATION_ERROR`.
+5. La orden ya tiene un pago: 409 con código `PAYMENT_CONFLICT`.
+
+Las comprobaciones de presencia van antes de la autorización, así que un cuerpo sin `companyId` responde 400 y no 403.
+
+El servicio no revisa el estado de la orden: se puede registrar un pago para una orden cancelada. La regla de un pago por orden la aplica el servicio al buscar por orden, no una restricción de la base de datos.
+
+### Respuesta
+
+El 201 devuelve el pago en estado `PENDING`, con el cuerpo descrito arriba.
+
+| Código | Cuándo |
+|---|---|
+| 201 | Pago registrado en estado `PENDING` |
+| 400 | Falta la orden o la empresa, o el importe no coincide con el total |
+| 401 | Sin autenticar (regla general de seguridad de la aplicación) |
+| 403 | La empresa del cuerpo no pertenece al usuario |
+| 404 | La orden no existe o no pertenece a la empresa indicada |
+| 409 | La orden ya tiene un pago |
+
+## Confirmar un pago
+
+`POST /api/payments/{paymentId}/complete` confirma el pago con la referencia de la transacción.
+
+```json
+{"transactionReference":"ref-1"}
+```
+
+`transactionReference` no se valida: un cuerpo `{}` también se acepta y deja la referencia vacía.
+
+### Quién puede
+
+La empresa compradora del pago o el distribuidor de la orden. Si el pago no existe o el usuario no es ninguno de los dos, responde 404 sin cuerpo.
+
+### Efectos
+
+- El pago pasa a `COMPLETED`, guarda la referencia y fija `paidAt` con la hora del servidor.
+- El módulo de pagos publica el evento `payment.completed.v1` con `paymentId`, `orderId` y `amount`. El módulo de órdenes reacciona a ese evento y marca la orden como `PAID` dentro de la misma transacción. El pago no escribe directamente en la orden.
+- La confirmación no comprueba el estado previo del pago. Confirmar un pago ya confirmado responde 200, sigue en `COMPLETED` y sobrescribe `transactionReference` y `paidAt`. Confirmar un pago reembolsado también se acepta y lo devuelve a `COMPLETED`.
+- Si la orden fue cancelada, la orden rechaza el pago con una excepción interna que no tiene un mapeo propio y la respuesta es 500, no 409.
+
+### Respuesta
+
+```json
+{"id":9,"orderId":30,"companyId":4,"amount":50.0,"status":"COMPLETED","paymentMethod":"CASH","transactionReference":"ref-1","paidAt":"2026-10-02T12:05:00"}
+```
+
+| Código | Cuándo |
+|---|---|
+| 200 | Pago confirmado y orden marcada como pagada |
+| 401 | Sin autenticar (regla general de seguridad de la aplicación) |
+| 404 | El pago no existe o el usuario no puede operarlo (sin cuerpo) |
+| 500 | La orden está cancelada y no puede marcarse como pagada |

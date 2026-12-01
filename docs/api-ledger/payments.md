@@ -132,3 +132,63 @@ La empresa compradora del pago o el distribuidor de la orden. Si el pago no exis
 | 401 | Sin autenticar (regla general de seguridad de la aplicación) |
 | 404 | El pago no existe o el usuario no puede operarlo (sin cuerpo) |
 | 500 | La orden está cancelada y no puede marcarse como pagada |
+
+## Reembolsar un pago
+
+`POST /api/payments/{paymentId}/refund` no lleva cuerpo.
+
+### Quién puede
+
+La empresa compradora del pago o el distribuidor de la orden. Si el pago no existe o el usuario no es ninguno de los dos, responde 404 sin cuerpo.
+
+### Reglas
+
+| Estado actual del pago | Resultado |
+|---|---|
+| `COMPLETED` | Pasa a `REFUNDED`, responde 200 |
+| `REFUNDED` | Responde 200 con el pago tal como está |
+| `PENDING` o `FAILED` | 409 con código `PAYMENT_CONFLICT` |
+
+Repetir un reembolso es idempotente por estado: el segundo intento devuelve el mismo pago en `REFUNDED`.
+
+El reembolso solo cambia el estado del pago. No guarda motivo ni fecha, no devuelve la orden a un estado anterior (una orden `PAID` sigue `PAID`) y no llama a ninguna pasarela de pagos.
+
+### Respuesta
+
+El 200 devuelve el pago con `status` en `REFUNDED`.
+
+| Código | Cuándo |
+|---|---|
+| 200 | Pago reembolsado, o ya lo estaba |
+| 401 | Sin autenticar (regla general de seguridad de la aplicación) |
+| 404 | El pago no existe o el usuario no puede operarlo (sin cuerpo) |
+| 409 | El pago no está completado |
+
+## Consultar pagos
+
+Las cuatro consultas devuelven el cuerpo descrito en "Cómo es un pago".
+
+### `GET /api/payments/{paymentId}`
+
+Devuelve un pago. Lo ve la empresa compradora del pago o el distribuidor de la orden. Si no existe o el usuario no puede verlo, responde 404 sin cuerpo.
+
+### `GET /api/payments/order/{orderId}`
+
+Devuelve el pago asociado a la orden, con la misma regla de visibilidad. Responde 404 sin cuerpo si la orden no tiene pago o si el usuario no puede verlo.
+
+### `GET /api/payments/company/{companyId}`
+
+Devuelve una lista con los pagos de la empresa. Solo puede consultarla la empresa compradora propietaria: otro usuario recibe 403.
+
+### `GET /api/payments`
+
+Devuelve todos los pagos de la plataforma. Exige la autoridad `ROLE_ADMIN`; sin ella responde 403. Las pruebas la ejercen con un comprador y con un distribuidor y ambos reciben 403. El registro público solo acepta cuentas de comprador y de distribuidor (el servicio de alta rechaza `ROLE_ADMIN`), así que en la práctica la ruta responde 403 salvo que exista un usuario con esa autoridad creado por otro medio. No hay prueba con un usuario administrador.
+
+### Respuestas
+
+| Código | Cuándo |
+|---|---|
+| 200 | Pago o lista devuelta |
+| 401 | Sin autenticar (regla general de seguridad de la aplicación) |
+| 403 | `company/{companyId}`: la empresa no es del usuario. `GET /api/payments`: sin `ROLE_ADMIN` |
+| 404 | `{paymentId}` y `order/{orderId}`: no existe o no es visible para el usuario (sin cuerpo) |

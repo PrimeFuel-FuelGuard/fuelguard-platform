@@ -14,4 +14,4 @@ Una proyección SQL une payments, fuel_orders y buyer_companies, restringiendo p
 
 Trazabilidad: [chapter5 §5.4 develop](https://github.com/16518-IoT-PrimeFuel/Report/blob/develop/docs/chapter5.md), pantalla Pagos (US-13); este GET aporta pagos por orden y estado. Confirmación/reembolso pertenecen a endpoints existentes y no se cambian ni se declara verificado su flujo completo. US-31/32/51 de [chapter3](https://github.com/16518-IoT-PrimeFuel/Report/blob/develop/docs/chapter3.md) no se completan mediante esta lista financiera. La moneda histórica y la validación/renderizado de la UI quedan sin cubrir.
 
-No se compiló ni ejecutó Maven por instrucción del usuario; Claude revisará y ejecutará las pruebas. Snapshot actualizado contractualmente, pendiente de contraste con /api-docs generado.
+Snapshot actualizado contractualmente, pendiente de contraste con /api-docs generado.

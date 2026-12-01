@@ -192,3 +192,46 @@ Devuelve todos los pagos de la plataforma. Exige la autoridad `ROLE_ADMIN`; sin 
 | 401 | Sin autenticar (regla general de seguridad de la aplicación) |
 | 403 | `company/{companyId}`: la empresa no es del usuario. `GET /api/payments`: sin `ROLE_ADMIN` |
 | 404 | `{paymentId}` y `order/{orderId}`: no existe o no es visible para el usuario (sin cuerpo) |
+
+## Pruebas que lo verifican
+
+### `PaymentCharacterizationTest` (T23-A)
+
+Prueba de integración con `MockMvc` y base H2 en memoria que recorre las rutas con usuarios comprador y distribuidor. Sus comentarios marcan como `current-behavior` lo que hoy hace el sistema aunque no sea lo ideal.
+
+- Registro: crea un pago `PENDING` y rechaza un duplicado con 409; importe distinto del total (49.99 contra 50.0) da 400; orden inexistente u orden de otra empresa da 404; un distribuidor que registra el pago de otra empresa recibe 403; un cuerpo sin `companyId` da 400; una orden cancelada admite el registro del pago.
+- Confirmación: deja el pago `COMPLETED` con su referencia y la orden `PAID`; repetirla conserva `COMPLETED` y sobrescribe la referencia; confirmar un pago reembolsado se acepta; un cuerpo `{}` se acepta; confirmar el pago de una orden cancelada da 500.
+- Reembolso: un pago `PENDING` da 409; uno completado pasa a `REFUNDED`, repetir el reembolso da 200 con `REFUNDED` y la orden sigue `PAID`.
+- Acceso: el distribuidor de la orden puede confirmar y reembolsar; un comprador ajeno recibe 404 al confirmar, reembolsar y consultar por id, y un distribuidor ajeno recibe 404 al consultar por orden; comprador y distribuidor leen el pago por id, el distribuidor lo lee por orden y el comprador lo ve en el listado de su empresa.
+- Listado general: `GET /api/payments` da 403 a un comprador y a un distribuidor.
+
+### `PaymentOrderDecouplingTest` (T23-B)
+
+Prueba de servicio con base H2 en memoria, sin pasar por HTTP.
+
+- Solo un pago completado se reembolsa: un reembolso sobre `PENDING` falla, sobre `COMPLETED` da `REFUNDED` y repetirlo tiene éxito.
+- Confirmar un pago deja la orden `PAID` y registra la publicación `payment.completed.v1` para ese pago.
+- Registrar un pago deja la orden en `PENDING` y no publica ningún evento.
+
+### `ProviderPaymentsTest`
+
+Verifica la consulta del distribuidor. Está descrita en [provider-payments.md](provider-payments.md).
+
+## Qué no tiene prueba directa
+
+Estas afirmaciones salen del código, pero ninguna prueba las ejerce:
+
+- El 401 de las rutas de pagos, que depende de la regla general `anyRequest().authenticated()`.
+- El 403 de `GET /api/payments/company/{companyId}` con una empresa ajena.
+- Importe ausente, cero o negativo al registrar, y `paymentMethod` ausente o con un valor desconocido.
+- La lista vacía de `GET /api/payments/company/{companyId}` y el 404 de consultar un pago o una orden que no existen (las pruebas cubren el 404 de un usuario ajeno).
+- El reembolso de un pago `FAILED`, que además no se alcanza por la API.
+- Cuántos eventos `payment.completed.v1` publica una confirmación repetida: el servicio publica uno en cada llamada, pero ninguna prueba los cuenta.
+- El estado del pago después del 500 por orden cancelada.
+- El contenido del cuerpo de los errores: las pruebas de pagos comprueban códigos de estado.
+
+## Notas
+
+- Estas rutas no usan llave de idempotencia (no hay ninguna en el módulo de pagos). El único comportamiento idempotente verificado es el del reembolso, descrito arriba.
+- Los ejemplos JSON son ilustrativos: los identificadores y las horas no vienen de una ejecución real.
+- Las comprobaciones de este documento se hicieron sobre el código de `main` y sus pruebas. No se ejecutó ningún endpoint contra un entorno desplegado y no se ejecutaron las pruebas para escribirlo.

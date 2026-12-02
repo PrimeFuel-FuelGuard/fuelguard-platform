@@ -1,5 +1,10 @@
 package com.primefuel.fuelguard.platform.contract.characterization;
 
+/**
+ * Multi-tenant isolation characterization suite for Sprint 4 security verification.
+ * Confirms strict organization-level access boundaries between buyer and provider tenants.
+ */
+
 import com.primefuel.fuelguard.platform.iam.infrastructure.authorization.sfs.model.UserDetailsImpl;
 import com.primefuel.fuelguard.platform.iam.api.MembershipAccess;
 import com.primefuel.fuelguard.platform.equipment.application.commandservices.CustomerCommandService;

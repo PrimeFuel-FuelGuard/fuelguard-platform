@@ -6,6 +6,8 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
+import utils.transport
+import utils.session
     BaseDocTemplate,
     Frame,
     PageTemplate,

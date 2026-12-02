@@ -1,5 +1,10 @@
 package com.primefuel.fuelguard.platform.notification;
 
+/**
+ * Notification fanout integration tests for Sprint 4 alert distribution verification.
+ * Validates multi-channel alert routing for active organization memberships.
+ */
+
 import com.primefuel.fuelguard.platform.iam.application.commandservices.MembershipCommandService;
 import com.primefuel.fuelguard.platform.iam.application.commandservices.OnboardingCommandService;
 import com.primefuel.fuelguard.platform.iam.domain.model.commands.GrantMembershipCommand;

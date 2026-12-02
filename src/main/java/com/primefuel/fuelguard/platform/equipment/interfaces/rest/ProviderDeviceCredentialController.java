@@ -78,6 +78,11 @@ public class ProviderDeviceCredentialController {
                         id, null, null), HttpStatus.OK);
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<?> handleBindingError(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).build();
+    }
+
     private DeviceBinding openBinding(Long tankId, String channel) {
         var provider = access.currentProviderId()
                 .orElseThrow(() -> new AccessDeniedException("Provider identity or ownership required"));

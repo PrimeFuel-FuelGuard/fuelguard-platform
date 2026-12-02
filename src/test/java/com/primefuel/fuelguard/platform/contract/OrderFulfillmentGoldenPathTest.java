@@ -1,5 +1,10 @@
 package com.primefuel.fuelguard.platform.contract;
 
+/**
+ * End-to-End Golden Path contract verification for Sprint 4 release readiness.
+ * Documents full lifecycle continuity across telemetry, replenishment, ordering, payment, and fulfillment.
+ */
+
 import com.primefuel.fuelguard.platform.iam.infrastructure.authorization.sfs.model.UserDetailsImpl;
 import com.primefuel.fuelguard.platform.iam.api.MembershipAccess;
 import com.primefuel.fuelguard.platform.equipment.application.commandservices.CustomerCommandService;
